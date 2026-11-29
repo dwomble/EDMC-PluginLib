@@ -23,7 +23,8 @@ from theme import theme # type: ignore
 from config import config # type: ignore
 from harness import TestHarness, reset_plugin_modules
 
-from demoplugin.utils.th import ScrollableFrame, Frame, Label, TopLevel, Button, Checkbutton, Text, RichText, RichScrolledText, Autocompleter, fit_window, Collapsible, PluginSlot
+from demoplugin.utils.th import ScrollableFrame, Frame, Label, TopLevel, Button, Checkbutton, Spinbox, Text, RichText, RichScrolledText, \
+    Autocompleter, fit_window, Collapsible, PluginSlot
 
 @pytest.fixture
 def harness() -> Generator[TestHarness, None, None]:
@@ -235,6 +236,19 @@ class TestThemedPairWidgets:
 
         # Variable should be shared between the two halves of the pair, so that checking one checks the other.
         assert str(cb.obj["variable"]) == str(var) == str(cb.alt["variable"])
+
+    def test_checkbutton_dark_colours(self, harness:TestHarness) -> None:
+        cb = Checkbutton(harness.parent, text="On")
+
+        assert isinstance(cb.obj, ttk.Checkbutton)
+        assert str(cb.alt["foreground"]) == config.get_str('dark_text')
+        assert str(cb.alt["selectcolor"]) == "black"
+
+    def test_spinbox_dark_selection(self, harness:TestHarness) -> None:
+        sb = Spinbox(harness.parent, from_=0, to=10)
+
+        assert str(sb.alt["selectbackground"]) == "gray25"
+        assert str(sb.alt["selectforeground"]) == config.get_str('dark_text')
 
 class TestAutocompleterPopup:
     @pytest.mark.manual_only

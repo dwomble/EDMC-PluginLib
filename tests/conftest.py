@@ -38,6 +38,8 @@ def harness(request, pre_start) -> Generator:
     reset_plugin_modules()
     test_harness:TestHarness = TestHarness(live_requests=live, overlay=overlay)
 
+    # PLUGIN: delete any data files your plugin saves so no test reads an earlier one's; the demo plugin saves none
+
     pre_start(request, test_harness)
 
     # PLUGIN: import and start your plugin through its load.py entry points
@@ -52,9 +54,8 @@ def harness(request, pre_start) -> Generator:
     test_harness.register_dashboard_handler(dashboard_entry)
 
     yield test_harness
+    # GENERIC: no reset here; the next test resets first, and stop_workers needs the harness's thread hook until it ends
     test_harness.assert_no_unhandled_exceptions()
-    TestHarness.reset_instance()
-    reset_plugin_modules()
 
 def _sleep(secs:float) -> None:
     """Sleep, but end a worker thread as soon as stop is set."""

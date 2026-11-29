@@ -134,7 +134,16 @@ class TestHarness:
         try:
             if not hasattr(self, '_initialized'):
                 if TestHarness._shared_root is None:
-                    TestHarness._shared_root = tk.Tk()
+                    # Tk() can transiently fail to locate tk.tcl (seen with MSIX-packaged Pythons)
+                    for attempt in range(3):
+                        try:
+                            TestHarness._shared_root = tk.Tk()
+                            break
+                        except tk.TclError as e:
+                            logging.warning(f"Failed to create Tk root (attempt {attempt + 1}/3): {e}")
+                            sleep(0.2)
+                    else:
+                        raise RuntimeError("Failed to create Tk root after 3 attempts")
                     TestHarness._shared_root.withdraw()
                     atexit.register(TestHarness._destroy_shared_root)
                 self.root:tk.Tk = TestHarness._shared_root
@@ -196,13 +205,13 @@ class TestHarness:
                 pass
             del instance.clipboard
 
-        # Destroy only the per-test parent frame, NOT the shared root (see _shared_root) --
-        # this is what actually clears out the previous test's widget tree.
-        if hasattr(instance, 'parent'):
-            try:
-                instance.parent.destroy()
-            except Exception:
-                pass
+        # Clear the shared root's children, not the root; windows opened on it otherwise pile up
+        if hasattr(instance, 'root'):
+            for widget in instance.root.winfo_children():
+                try:
+                    widget.destroy()
+                except Exception:
+                    pass
 
         if hasattr(instance, '_original_threading_excepthook'):
             threading.excepthook = instance._original_threading_excepthook
@@ -362,9 +371,9 @@ class TestHarness:
                             event[k1] = v1
                             if isinstance(v1, str) and v1.startswith("delta:"):
                                 delta_seconds = int(v1.split(":")[1])
-                                event[k1] = (datetime.now(timezone.utc) + timedelta(seconds=delta_seconds)).isoformat()
+                                event[k1] = (datetime.now(timezone.utc) + timedelta(seconds=delta_seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
                             if isinstance(v1, str) and v1.startswith("now:"):
-                                event[k1] = datetime.now(timezone.utc).isoformat()
+                                event[k1] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                             if isinstance(v1, str) and '{' in v1 and '}' in v1:
                                 try:
                                     event[k1] = eval("f'" + v1 + "'")

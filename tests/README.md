@@ -61,7 +61,14 @@ It will often load a set of journal events that the test series will require and
 
 At their most basic a test is just a matter of calling a plugin function and verifying the result or that the outcome is as expected.
 
-Testing can get quite sophisticated. The journal replay can run through sequences of hundreds of journal events; the mock requests object can respond to and return test data; and pytest's monkeypatch can intercept individual functions to monitor/alter plugin features..
+Testing can get quite sophisticated. The journal replay can run through sequences of hundreds of journal events; the mock requests object can respond to and return test data; and pytest's monkeypatch can intercept individual functions to monitor/alter plugin features.
+
+When writing tests it's important to keep each test independent of the ones before it, or tests that pass on their own will fail when run together. To this end:
+
+* Prefer the harness mocks to `MagicMock` wherever possible: queue HTTP responses with `queue_response`, check overlay output in the mock overlay's `messages`/`shapes`, check scheduled Tk callbacks with the harness scheduler, and assert on real widgets.
+* Never assign a mock straight onto a plugin object (`plugin.save = MagicMock()`); nothing undoes it. Use `monkeypatch.setattr` or `patch(...)` as a context manager, which restore the original.
+* Start from known data: delete whatever files your plugin saves before each test (see the PLUGIN step in `conftest.py`).
+* Reset singletons and module-level state your plugin keeps; `reset_plugin_modules()` handles this by reloading.
 
 ### Running tests
 
@@ -75,7 +82,7 @@ If you install the python debugger you can run the tests with the debugger enabl
 
 `pytest-cov` enables code coverage. In VS Code which lines have, and have not, been executed are highlighted.
 
-```
+```text
 ---------- coverage: platform darwin, python 3.14.3-final-0 ----------
 Name                        Stmts   Miss Branch BrPart  Cover
 -------------------------------------------------------------

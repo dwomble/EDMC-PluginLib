@@ -77,6 +77,7 @@ class TestUpdaterGitCheckout:
         (tmp_path / ".git").mkdir()
         monkeypatch.setattr(updater_module, "Thread", _SyncThread)
         updater = Updater(str(tmp_path), "dwomble", "PluginLib-git-skip")
+        updater.delay = 0
         monkeypatch.setattr(updater, "get_release", lambda: pytest.fail("a dev copy queried GitHub"))
 
         updater.check_for_update(Version("0.0.0"))
@@ -88,7 +89,9 @@ class TestUpdaterGitCheckout:
         monkeypatch.setattr(updater_module, "Thread", _SyncThread)
         ran:list = []
 
-        Updater(str(tmp_path), "dwomble", "PluginLib-git-extra").check_for_update(Version("0.0.0"), extra=lambda: ran.append(1))
+        updater = Updater(str(tmp_path), "dwomble", "PluginLib-git-extra")
+        updater.delay = 0
+        updater.check_for_update(Version("0.0.0"), extra=lambda: ran.append(1))
 
         assert ran == [1]
 
@@ -97,6 +100,7 @@ class TestUpdaterExtra:
     def test_extra_runs_with_check(self, tmp_path, monkeypatch) -> None:
         monkeypatch.setattr(updater_module, "Thread", _SyncThread)
         updater = Updater(str(tmp_path), "dwomble", "PluginLib-extra-runs")
+        updater.delay = 0
         monkeypatch.setattr(updater, "get_release", lambda: False)
         ran:list = []
 
@@ -107,6 +111,7 @@ class TestUpdaterExtra:
     def test_extra_throttled_with_check(self, tmp_path, monkeypatch) -> None:
         monkeypatch.setattr(updater_module, "Thread", _SyncThread)
         updater = Updater(str(tmp_path), "dwomble", "PluginLib-extra-throttle")
+        updater.delay = 0
         monkeypatch.setattr(updater, "get_release", lambda: False)
         ran:list = []
 
@@ -114,6 +119,17 @@ class TestUpdaterExtra:
         updater.check_for_update(Version("0.0.0"), extra=lambda: ran.append(2))
 
         assert ran == [1] # second call is inside the interval
+
+    def test_extra_waits_for_delay(self, tmp_path, monkeypatch) -> None:
+        monkeypatch.setattr(updater_module, "Thread", _SyncThread)
+        updater = Updater(str(tmp_path), "dwomble", "PluginLib-extra-delay")
+        monkeypatch.setattr(updater, "get_release", lambda: False)
+        events:list = []
+        monkeypatch.setattr(updater_module.time, "sleep", lambda s: events.append(('sleep', s)))
+
+        updater.check_for_update(Version("0.0.0"), extra=lambda: events.append(('extra', None)))
+
+        assert events == [('sleep', updater.delay), ('extra', None)]
 
 class TestUpdaterInstall:
     def test_clear_backup(self, tmp_path) -> None:
