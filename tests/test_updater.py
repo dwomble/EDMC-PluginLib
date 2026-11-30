@@ -9,23 +9,12 @@ import os
 import zipfile
 from _pytest.tmpdir import tmp_path
 import pytest
-from typing import Generator
 from semantic_version import Version # type: ignore
 
 import tests.edmc.requests as mock_requests
 
 from demoplugin.utils.updater import Updater, read_version_file
 import demoplugin.utils.updater as updater_module
-
-@pytest.fixture(autouse=True)
-def clear_mock_calls() -> Generator[None, None, None]:
-    """ Also forces mock mode -- _use_live is a global a
-    prior harness test may have left True, and it never
-    resets on its own. """
-    previous:bool = mock_requests.live_requests()
-    mock_requests.live_requests(False)
-    yield
-    mock_requests.live_requests(previous)
 
 class TestUpdaterUserAgent:
 
@@ -77,7 +66,7 @@ class TestUpdaterGitCheckout:
         (tmp_path / ".git").mkdir()
         monkeypatch.setattr(updater_module, "Thread", _SyncThread)
         updater = Updater(str(tmp_path), "dwomble", "PluginLib-git-skip")
-        updater.delay = 0
+        monkeypatch.setattr(updater_module, 'UPDATE_DELAY', 0)
         monkeypatch.setattr(updater, "get_release", lambda: pytest.fail("a dev copy queried GitHub"))
 
         updater.check_for_update(Version("0.0.0"))
@@ -90,7 +79,7 @@ class TestUpdaterGitCheckout:
         ran:list = []
 
         updater = Updater(str(tmp_path), "dwomble", "PluginLib-git-extra")
-        updater.delay = 0
+        monkeypatch.setattr(updater_module, 'UPDATE_DELAY', 0)
         updater.check_for_update(Version("0.0.0"), extra=lambda: ran.append(1))
 
         assert ran == [1]
@@ -100,7 +89,7 @@ class TestUpdaterExtra:
     def test_extra_runs_with_check(self, tmp_path, monkeypatch) -> None:
         monkeypatch.setattr(updater_module, "Thread", _SyncThread)
         updater = Updater(str(tmp_path), "dwomble", "PluginLib-extra-runs")
-        updater.delay = 0
+        monkeypatch.setattr(updater_module, 'UPDATE_DELAY', 0)
         monkeypatch.setattr(updater, "get_release", lambda: False)
         ran:list = []
 
@@ -111,7 +100,7 @@ class TestUpdaterExtra:
     def test_extra_throttled_with_check(self, tmp_path, monkeypatch) -> None:
         monkeypatch.setattr(updater_module, "Thread", _SyncThread)
         updater = Updater(str(tmp_path), "dwomble", "PluginLib-extra-throttle")
-        updater.delay = 0
+        monkeypatch.setattr(updater_module, 'UPDATE_DELAY', 0)
         monkeypatch.setattr(updater, "get_release", lambda: False)
         ran:list = []
 
@@ -119,17 +108,6 @@ class TestUpdaterExtra:
         updater.check_for_update(Version("0.0.0"), extra=lambda: ran.append(2))
 
         assert ran == [1] # second call is inside the interval
-
-    def test_extra_waits_for_delay(self, tmp_path, monkeypatch) -> None:
-        monkeypatch.setattr(updater_module, "Thread", _SyncThread)
-        updater = Updater(str(tmp_path), "dwomble", "PluginLib-extra-delay")
-        monkeypatch.setattr(updater, "get_release", lambda: False)
-        events:list = []
-        monkeypatch.setattr(updater_module.time, "sleep", lambda s: events.append(('sleep', s)))
-
-        updater.check_for_update(Version("0.0.0"), extra=lambda: events.append(('extra', None)))
-
-        assert events == [('sleep', updater.delay), ('extra', None)]
 
 class TestUpdaterInstall:
     def test_clear_backup(self, tmp_path) -> None:

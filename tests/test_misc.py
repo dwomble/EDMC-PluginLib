@@ -12,49 +12,13 @@ import tkinter as tk
 from concurrent.futures import ThreadPoolExecutor
 from time import monotonic
 from types import SimpleNamespace
-from typing import Generator
 import json
 
-from harness import TestHarness, reset_plugin_modules
+from harness import TestHarness
 
 from .edmc import edmc_data
 from .edmc.requests import queue_response, MockResponse
 import requests
-
-@pytest.fixture
-def harness(request) -> Generator[TestHarness, None, None]:
-    """ Provide a fresh test harness for each test. """
-    global plugin, dashboard, journal, carrier, capi_fleetcarrier
-
-    live = request.node.get_closest_marker('live_requests') is not None
-
-    overlay = 'All'
-    if request.node.get_closest_marker('overlay'):
-        overlay = request.node.get_closest_marker('overlay').args[0]
-
-    from harness import TestHarness, reset_plugin_modules
-    TestHarness.reset_instance()
-    reset_plugin_modules()
-    test_harness = TestHarness(live_requests=live, overlay=overlay)
-
-    from load import plugin_start3, plugin_app, journal_entry, dashboard_entry, capi_fleetcarrier, \
-                     plugin, dashboard, journal, carrier
-    plugin_start3(str(test_harness.plugin_dir))
-    plugin_app(test_harness.parent)
-
-    plugin = plugin
-    dashboard = dashboard
-    journal = journal
-    carrier = carrier
-
-    test_harness.register_journal_handler(journal_entry, 'Testy', 'Sol', False)
-    test_harness.register_dashboard_handler(dashboard_entry)
-
-    yield test_harness
-
-    # Add any necessary teardown code here. The test harness will automatically clean up the plugin directory and restore mocks.
-    test_harness.assert_no_unhandled_exceptions()
-    TestHarness.reset_instance()
 
 class TestInitialization:
     """Test basic initialization features."""
@@ -70,9 +34,9 @@ class TestInitialization:
         assert harness.plugin_dir != ""
         assert harness.parent is not None
 
-        assert plugin.plugin_dir == str(harness.plugin_dir)
-        assert plugin.frame is not None
-        assert plugin.frame.master == harness.parent
+        assert harness.plugin.plugin_dir == str(harness.plugin_dir)
+        assert harness.plugin.frame is not None
+        assert harness.plugin.frame.master == harness.parent
 
     def test_load_state(self, harness:TestHarness) -> None:
         """Test that state files are loaded correctly."""
@@ -206,6 +170,7 @@ class TestHTTPRequests:
 
     def test_mock_capi_event(self, harness) -> None:
         """ Test a capi event is processed and saved correctly. """
+        from load import capi_fleetcarrier, carrier
 
         # Load a minimalist sample CAPI json and verify it doesn't fail.
         capi_data:dict = harness.get_config_data('capi_data.json')
@@ -219,6 +184,7 @@ class TestJournalEvents:
 
     def test_null_event(self, harness) -> None:
         """ Just a music event to test the machinery of loading and playing events. """
+        from load import journal
 
         harness.load_events("journal_events.json")
         harness.play_sequence("null", 0.1)
@@ -227,6 +193,7 @@ class TestJournalEvents:
 
     def test_startup_events(self, harness) -> None:
         """ Test a sequence of journal events are processed and saved correctly. """
+        from load import journal
 
         harness.load_events("journal_events.json")
         harness.play_sequence("startup", 0.1)
@@ -271,6 +238,7 @@ class TestJournalEvents:
 
     def test_event_sequence(self, harness) -> None:
         """ Test a sequence of journal events are processed and saved correctly. """
+        from load import journal
 
         harness.load_events("journal_events.json")
         harness.play_sequence("jump", 0.1)
@@ -290,6 +258,7 @@ class TestDashboardEvents:
 
     def test_gui_event(self, harness) -> None:
         """ Just a simple dashboard gui event. """
+        from load import dashboard
 
         harness.fire_dashboard_event({"GuiFocus": edmc_data.GuiFocusGalaxyMap})
 
@@ -299,6 +268,7 @@ class TestDashboardEvents:
 
     def test_flags_event(self, harness) -> None:
         """ Just a simple dashboard flags event. """
+        from load import dashboard
 
         harness.fire_dashboard_event({"Flags": edmc_data.FlagsShieldsUp | edmc_data.FlagsSupercruise})
 
@@ -310,6 +280,7 @@ class TestDashboardEvents:
 
     def test_flags2_event(self, harness) -> None:
         """ Just a simple dashboard flags2 event. """
+        from load import dashboard
 
         harness.fire_dashboard_event({"Flags2": edmc_data.Flags2OnFoot | edmc_data.Flags2LowOxygen})
 

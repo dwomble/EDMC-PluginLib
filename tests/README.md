@@ -68,7 +68,8 @@ When writing tests it's important to keep each test independent of the ones befo
 * Prefer the harness mocks to `MagicMock` wherever possible: queue HTTP responses with `queue_response`, check overlay output in the mock overlay's `messages`/`shapes`, check scheduled Tk callbacks with the harness scheduler, and assert on real widgets.
 * Never assign a mock straight onto a plugin object (`plugin.save = MagicMock()`); nothing undoes it. Use `monkeypatch.setattr` or `patch(...)` as a context manager, which restore the original.
 * Start from known data: delete whatever files your plugin saves before each test (see the PLUGIN step in `conftest.py`).
-* Reset singletons and module-level state your plugin keeps; `reset_plugin_modules()` handles this by reloading.
+* Reset singletons and module-level state your plugin keeps; `reset_plugin_modules()` handles this by unloading every module loaded from the plugin's own files (everything outside `tests/` and hidden folders such as `.venv`), so the next import is fresh.
+* After that reset, `load.py` imports fresh copies, so an object a test file imported at the top (e.g. `from myplugin.context import Context`) is no longer the one the plugin uses. Reach plugin state through `harness.plugin`, or import inside the fixture or test after the reset. A module imported at the top stays consistent with classes imported alongside it, so patch it as an object (`monkeypatch.setattr(module, 'name', ...)`), not by dotted string, which imports the fresh copy.
 
 ### Running tests
 
