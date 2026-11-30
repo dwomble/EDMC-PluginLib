@@ -10,6 +10,10 @@ import tests.edmc.requests as requests_mock
 
 JOIN_S:float = 2
 
+# PLUGIN: markers that make a test use live requests, and the overlay mode when a test has no overlay marker
+LIVE_MARKS:tuple = ('live_requests',)
+OVERLAY:str = 'All'
+
 # GENERIC: set at teardown to end every worker thread sleeping via _sleep
 stop:threading.Event = threading.Event()
 
@@ -31,9 +35,9 @@ def pre_start():
 @pytest.fixture
 def base_harness(request) -> Generator:
     """Fresh harness with all plugin modules unloaded and no plugin started."""
-    live:bool = request.node.get_closest_marker('live_requests') is not None
+    live:bool = any(request.node.get_closest_marker(m) for m in LIVE_MARKS)
     mark = request.node.get_closest_marker('overlay')
-    overlay:bool|str = mark.args[0] if mark else 'All'
+    overlay:bool|str = mark.args[0] if mark else OVERLAY
 
     TestHarness.reset_instance()
     reset_plugin_modules()
