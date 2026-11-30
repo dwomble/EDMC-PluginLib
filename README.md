@@ -2,10 +2,10 @@
 
 Bringing EDMC plugin development out of the dark ages. 😜
 
-The library has four components.
+The library has several components.
 
-1. Demo plugin
-1. A unit testing tool
+1. A Demo plugin
+1. A unit testing tool that mocks EDMC
 1. A library of display objects
 1. A library of useful utility classes and functions
 1. Some handy github workflows
@@ -13,6 +13,10 @@ The library has four components.
 ## Demo Plugin
 
 Created as a platform to test and exercise the library functionality it also acts as a simple plugin template and displays a journal event list and a lightweight status mode/pips/alert-badge summary.
+
+![Demo Plugin Collapsed](https://github.com/user-attachments/assets/1f02d9af-0dbc-423d-93be-d2f94bdffeeb)
+
+![Demo Plugin Expanded](https://github.com/user-attachments/assets/8f7ae23b-d8ab-4871-b580-c34d3f688969)
 
 ## Testing
 
