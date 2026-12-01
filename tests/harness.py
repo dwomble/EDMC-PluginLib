@@ -11,6 +11,7 @@ threading.get_native_id = lambda: 0
 
 import atexit
 import json
+import os
 import sys
 import tomllib
 from pathlib import Path
@@ -67,10 +68,16 @@ STARTUP_ATTRS:dict = {
 
 
 def reset_plugin_modules() -> None:
-    """Clear plugin modules so each test can import a fresh plugin runtime."""
-    for module_name in list(sys.modules):
-        if module_name == 'load' or module_name.startswith('Router'):
-            sys.modules.pop(module_name, None)
+    """Clear every module loaded from the plugin's own files so each test imports a fresh plugin."""
+    root:str = str(test_dir.parent) + os.sep
+    stale:list = []
+    for name, mod in list(sys.modules.items()):
+        paths:list = [getattr(mod, '__file__', None), *(getattr(mod, '__path__', None) or [])]
+        rels:list = [p[len(root):] for p in paths if isinstance(p, str) and p.startswith(root)]
+        if any(r.split(os.sep)[0] != 'tests' and not r.startswith('.') for r in rels): stale.append(name)
+
+    # Pop after scanning: a namespace package's __path__ looks up its parent in sys.modules
+    for name in stale: sys.modules.pop(name, None)
 
 
 class TestHarness:
@@ -134,7 +141,16 @@ class TestHarness:
         try:
             if not hasattr(self, '_initialized'):
                 if TestHarness._shared_root is None:
-                    TestHarness._shared_root = tk.Tk()
+                    # Tk() can transiently fail to locate tk.tcl (seen with MSIX-packaged Pythons)
+                    for attempt in range(3):
+                        try:
+                            TestHarness._shared_root = tk.Tk()
+                            break
+                        except tk.TclError as e:
+                            logging.warning(f"Failed to create Tk root (attempt {attempt + 1}/3): {e}")
+                            sleep(0.2)
+                    else:
+                        raise RuntimeError("Failed to create Tk root after 3 attempts")
                     TestHarness._shared_root.withdraw()
                     atexit.register(TestHarness._destroy_shared_root)
                 self.root:tk.Tk = TestHarness._shared_root
@@ -196,13 +212,13 @@ class TestHarness:
                 pass
             del instance.clipboard
 
-        # Destroy only the per-test parent frame, NOT the shared root (see _shared_root) --
-        # this is what actually clears out the previous test's widget tree.
-        if hasattr(instance, 'parent'):
-            try:
-                instance.parent.destroy()
-            except Exception:
-                pass
+        # Clear the shared root's children, not the root; windows opened on it otherwise pile up
+        if hasattr(instance, 'root'):
+            for widget in instance.root.winfo_children():
+                try:
+                    widget.destroy()
+                except Exception:
+                    pass
 
         if hasattr(instance, '_original_threading_excepthook'):
             threading.excepthook = instance._original_threading_excepthook
@@ -362,9 +378,9 @@ class TestHarness:
                             event[k1] = v1
                             if isinstance(v1, str) and v1.startswith("delta:"):
                                 delta_seconds = int(v1.split(":")[1])
-                                event[k1] = (datetime.now(timezone.utc) + timedelta(seconds=delta_seconds)).isoformat()
+                                event[k1] = (datetime.now(timezone.utc) + timedelta(seconds=delta_seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
                             if isinstance(v1, str) and v1.startswith("now:"):
-                                event[k1] = datetime.now(timezone.utc).isoformat()
+                                event[k1] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
                             if isinstance(v1, str) and '{' in v1 and '}' in v1:
                                 try:
                                     event[k1] = eval("f'" + v1 + "'")

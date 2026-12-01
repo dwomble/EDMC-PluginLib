@@ -1,5 +1,5 @@
 """
-Test harness package for EDMC BGS-Tally plugin.
+Test harness package for an EDMC plugin.
 """
 
 from .harness import TestHarness

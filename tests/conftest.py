@@ -6,8 +6,13 @@ from typing import Generator
 
 import pytest
 from harness import TestHarness, reset_plugin_modules
+import tests.edmc.requests as requests_mock
 
 JOIN_S:float = 2
+
+# PLUGIN: markers that make a test use live requests, and the overlay mode when a test has no overlay marker
+LIVE_MARKS:tuple = ('live_requests',)
+OVERLAY:str = 'All'
 
 # GENERIC: set at teardown to end every worker thread sleeping via _sleep
 stop:threading.Event = threading.Event()
@@ -26,17 +31,38 @@ def pre_start():
     return lambda request, harness: None
 
 
-# PLUGIN: wires TestHarness to your plugin; edit the marked steps, keep the harness, yield and teardown
+# GENERIC: for tests of library code that need Tk and the EDMC mocks but not the plugin
 @pytest.fixture
-def harness(request, pre_start) -> Generator:
-    """Fresh harness with the plugin started and journal events loaded."""
-    live:bool = request.node.get_closest_marker('live_requests') is not None
+def base_harness(request) -> Generator:
+    """Fresh harness with all plugin modules unloaded and no plugin started."""
+    live:bool = any(request.node.get_closest_marker(m) for m in LIVE_MARKS)
     mark = request.node.get_closest_marker('overlay')
-    overlay:bool|str = mark.args[0] if mark else 'All'
+    overlay:bool|str = mark.args[0] if mark else OVERLAY
 
     TestHarness.reset_instance()
     reset_plugin_modules()
     test_harness:TestHarness = TestHarness(live_requests=live, overlay=overlay)
+
+    yield test_harness
+    # GENERIC: no reset here; the next test resets first, and stop_workers needs the harness's thread hook until it ends
+    test_harness.assert_no_unhandled_exceptions()
+
+# GENERIC: requests made outside a harness (plain unit tests) stay mocked, and queued responses never leak between tests
+@pytest.fixture(autouse=True)
+def mock_requests() -> Generator:
+    """Mock mode with an empty response queue for every test."""
+    previous:bool = requests_mock.live_requests()
+    requests_mock.live_requests(False)
+    yield
+    requests_mock.live_requests(previous)
+
+# PLUGIN: wires TestHarness to your plugin; edit the marked steps, keep the yield
+@pytest.fixture
+def harness(base_harness, request, pre_start) -> Generator:
+    """Fresh harness with the plugin started and journal events loaded."""
+    test_harness:TestHarness = base_harness
+
+    # PLUGIN: delete any data files your plugin saves so no test reads an earlier one's; the demo plugin saves none
 
     pre_start(request, test_harness)
 
@@ -52,9 +78,6 @@ def harness(request, pre_start) -> Generator:
     test_harness.register_dashboard_handler(dashboard_entry)
 
     yield test_harness
-    test_harness.assert_no_unhandled_exceptions()
-    TestHarness.reset_instance()
-    reset_plugin_modules()
 
 def _sleep(secs:float) -> None:
     """Sleep, but end a worker thread as soon as stop is set."""
