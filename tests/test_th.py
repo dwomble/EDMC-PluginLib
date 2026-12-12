@@ -12,19 +12,25 @@ base_harness.py's `_shared_root`): one root is kept alive for the whole test pro
 how many times reset_instance() runs, so a normal per-test reset+recreate here is safe.
 """
 import random
+import threading
+from io import BytesIO
+from time import monotonic
+from types import SimpleNamespace
 from pathlib import Path
 import pytest
 import tkinter as tk
 from tkinter import ttk
 from typing import Any
+from PIL import Image
 
 from theme import theme # type: ignore
 from config import config # type: ignore
 from harness import TestHarness
 
-from demoplugin.utils.th import ScrollableFrame, Frame, Label, TopLevel, Button, Checkbutton, Spinbox, Text, RichText, RichScrolledText, \
-    Autocompleter, fit_window, Collapsible, PluginSlot
+from demoplugin.utils.th import ScrollableFrame, Frame, Label, TopLevel, Progressbar, Button, Checkbutton, Spinbox, Text, RichText, \
+    RichScrolledText, Autocompleter, fit_window, Collapsible, PluginSlot
 import demoplugin.utils.th.collapsible as collapsible_module
+from demoplugin.utils.tkrichtext import html_parser
 
 def _pump(base_harness:TestHarness) -> None:
     """
@@ -172,6 +178,24 @@ class TestPlainWidgets:
         rt = RichText(base_harness.parent, markdown="**bold** text")
         assert "bold" in rt.get("1.0", tk.END)
 
+    def test_richtext_images_load_later(self, base_harness:TestHarness, monkeypatch) -> None:
+        buf:BytesIO = BytesIO()
+        Image.new("RGB", (4, 3), "red").save(buf, "PNG")
+        gate:threading.Event = threading.Event()
+
+        def get(url:str, timeout:float|None = None) -> SimpleNamespace:
+            gate.wait(5)
+            return SimpleNamespace(content=buf.getvalue())
+
+        monkeypatch.setattr(html_parser.requests, "get", get)
+        rt = RichText(base_harness.parent, html='<p>a<img src="https://example.com/a.png">b</p>')
+        assert not rt.image_names() # set_html didn't wait for the download
+
+        gate.set()
+        deadline:float = monotonic() + 3
+        while not rt.image_names() and monotonic() < deadline: _pump(base_harness)
+        assert [(k, i) for k, _, i in rt.dump("1.0", tk.END, image=True)] == [("image", "1.1")]
+
     def test_richscrolledtext_defaults_match_label(self, base_harness:TestHarness) -> None:
         rst = RichScrolledText(base_harness.parent)
         lbl = tk.Label(base_harness.parent)
@@ -237,6 +261,37 @@ class TestThemedPairWidgets:
 
         assert str(sb.alt["selectbackground"]) == "gray25"
         assert str(sb.alt["selectforeground"]) == config.get_str('dark_text')
+
+class TestProgressbar:
+    def _fill(self, pb:Progressbar) -> tuple:
+        """ Fill rectangle's right edge and colour, or None when empty """
+        items:tuple = pb.find_all()
+        if len(items) < 2: return (None, None)
+        return (pb.coords(items[1])[2], pb.itemcget(items[1], 'fill'))
+
+    def test_fill_tracks_value(self, base_harness:TestHarness) -> None:
+        pb = Progressbar(base_harness.parent, value=0, length=102)
+        assert self._fill(pb) == (None, None)
+
+        pb.configure(value=50)
+        assert self._fill(pb)[0] == 51
+        assert pb['value'] == 50 and pb.cget('maximum') == 100
+
+    def test_follows_dark_theme(self, base_harness:TestHarness, monkeypatch) -> None:
+        previous:int|None = config.get_int('theme')
+        pb = Progressbar(base_harness.parent, value=40)
+        try:
+            monkeypatch.setattr(theme, 'current', {'background': 'grey4', 'foreground': '#ff8000'}, raising=False)
+            config.set('theme', 1)
+            pb['background'] = 'grey4' # what EDMC's theme.apply() does
+            assert self._fill(pb)[1] == '#ff8000'
+        finally:
+            config.set('theme', previous or 0)
+
+    def test_step_wraps(self, base_harness:TestHarness) -> None:
+        pb = Progressbar(base_harness.parent, value=90)
+        pb.step(20)
+        assert pb['value'] == 10
 
 class TestAutocompleterPopup:
     @pytest.mark.manual_only

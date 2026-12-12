@@ -9,13 +9,16 @@
   * New `th.Collapsible` a class to manage a collapsed and expanded view for a plugin and plugin order management.
   * New `th.fit_window` to refit EDMC's main window to a plugin's content when its size changes, e.g. on collapse or expand
 * Updater improvements
-  * Added an extra hook to teh updater to support retrieval of other data
+  * Added an extra hook to the updater to support retrieval of other data
   * Optionally download pre-releases (pre-releases are still ignored by default)
   * No longer checks for updates when the plugin folder is a git checkout
+  * Changed dark mode colour of notices and update messages
 
 ### Changes
 
 * Improved the test harness setup and teardown to better handle background threads
+* Added threaded loading of images in richtext frames
+* Implemented non-native progressbar to work with theme
 
 ## v0.3.0 2026-10-01
 
