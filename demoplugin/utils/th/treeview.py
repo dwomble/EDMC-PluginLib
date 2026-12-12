@@ -39,7 +39,9 @@ class Treeview(ttk.Treeview):
         except tk.TclError: pass # already made by this or another plugin's copy
 
         head:str = f"{dark}.Heading"
-        s.layout(head, [("thDark.Treeheading.cell" if e == "Treeheading.cell" else e, o) for e, o in s.layout("Treeview.Heading")])
+        s.layout(head, [("thDark.Treeheading.cell", {'sticky': 'nswe'}),
+                        ("Treeheading.border", {'sticky': 'nswe', 'children': [("Treeheading.padding", {'sticky': 'nswe', 'children': [
+                            ("Treeheading.image", {'side': 'right', 'sticky': ''}), ("Treeheading.text", {'sticky': 'we'})]})]})])
         s.configure(head, background=c['background'], foreground=c['foreground'], lightcolor=c['background'], darkcolor=c['background'],
                     bordercolor=c.get('disabledforeground', c['foreground']))
         s.map(head, background=[('active', c['activebackground'])], foreground=[('active', c['activeforeground'])])
