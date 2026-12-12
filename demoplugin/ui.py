@@ -65,7 +65,7 @@ class UI:
 
     def __init__(self, parent:tk.Frame):
         self.frame:th.Frame = th.Frame(parent)
-        self.frame.grid(row=0, column=0, sticky=tk.NSEW)
+        self.frame.grid(row=2, column=0, sticky=tk.NSEW)
         self.frame.columnconfigure(0, weight=1)
 
         # Create a collapsible frame with a collapsed header view and a full view

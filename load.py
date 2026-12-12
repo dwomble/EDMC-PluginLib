@@ -10,12 +10,15 @@ It displays journal events as they occur and stores the latest journal, dashboar
 import tkinter as tk
 from dataclasses import dataclass, field
 from typing import Dict
+from functools import partial
+
 
 from companion import CAPIData # type: ignore
 import myNotebook as nb # type: ignore
 
 from demoplugin.utils.debug import Debug, catch_exceptions
 from demoplugin.utils.updater import Updater, Notices, read_version_file
+from demoplugin.utils import th
 from demoplugin.ui import UI
 
 PLUGIN_NAME = "DemoPlugin"
@@ -33,6 +36,8 @@ class Plugin:
     notices:Notices|None = None
     frame:tk.Frame|None = None
     ui:UI|None = None
+    notice:th.RichText|None = None
+    update_label:th.Label|None = None
     closing:bool = False
 
 @dataclass
@@ -79,7 +84,9 @@ def plugin_start3(plugin_dir):
     plugin.version = str(version)
     plugin.plugin_dir = plugin_dir
     plugin.updater = Updater(str(plugin.plugin_dir), GH_OWNER, GH_PROJECT)
+
     # Let's not since this is a dummy plugin
+    #plugin.updater.accept_prerelease = config.getbool("accept_prerelease", False)
     #plugin.updater.check_for_update(version)
 
     plugin.notices = Notices(GH_OWNER, GH_PROJECT, GH_MAIN)
@@ -100,6 +107,9 @@ def plugin_app(parent:tk.Frame):
     # An extra unweighted wrapper here would block EDMC's stretch from reaching self.frame's own weighted column
     plugin.ui = UI(parent)
     plugin.frame = plugin.ui.frame
+
+    parent.after(15000, show_notice) # give check_for_notices()'s thread time to land
+    parent.after(30000, show_update)
 
     return plugin.frame
 
@@ -141,3 +151,45 @@ def capi_fleetcarrier(data:CAPIData):
     """ Handle Fleet carrier data """
 
     carrier.data = data
+
+def show_notice() -> None:
+    """ Display the pending NOTICES.md entry, if any """
+    if not plugin.frame or not plugin.notices or not plugin.notices.pending_notice or plugin.notice is not None:
+        return
+    notice:str = plugin.notices.pending_notice
+    width:int = min(60, max(len(line) for line in notice.split("\n")))
+    plugin.notice = th.RichText(plugin.frame, width=width, markdown=notice)
+    plugin.notice.bind("<Button-1>", partial(dismiss_notice))
+    plugin.notice.grid(row=1, column=0, sticky=tk.EW)
+
+def dismiss_notice(tkEvent=None) -> None:
+    """ Hide the notice and never show it again """
+    if not plugin.notices or plugin.notice is None:
+        return
+    plugin.notices.dismiss_notice()
+    plugin.notice.destroy()
+    plugin.notice = None
+
+def show_update(tries:int = 0) -> None:
+    """ Show that a downloaded update will install on exit """
+    if not plugin.frame: return
+
+    u:Updater|None = plugin.updater
+    ready:bool = bool(u and u.update_available and u.install_update and u.zip_downloaded)
+
+    # The check and download run in the background, so keep looking for a couple of minutes
+    if not ready and tries < 12: plugin.frame.after(10000, show_update, tries + 1)
+    if not ready or u is None or plugin.update_label is not None: return
+
+    plugin.update_label = th.Label(plugin.frame, text=f"Version {u.update_version} will be installed on exit. Click to cancel.",
+                                    anchor=tk.W, justify=tk.LEFT, cursor="hand2")
+    if u.releasenotes: th.Tooltip(plugin.update_label, markdown=f"Release notes:\n{u.releasenotes}")
+    plugin.update_label.bind("<Button-1>", partial(cancel_update))
+    plugin.update_label.grid(row=0, column=0, sticky=tk.EW, padx=5, pady=5)
+
+def cancel_update(tkEvent=None) -> None:
+    """ Skip installing the update on exit """
+    if not plugin.updater or plugin.update_label is None: return
+    plugin.updater.install_update = False
+    plugin.update_label.destroy()
+    plugin.update_label = None
