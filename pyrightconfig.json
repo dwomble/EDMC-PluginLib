@@ -4,7 +4,6 @@
     "exclude": [
         "demoplugin/utils/dateutil",
         "demoplugin/utils/tkrichtext",
-        "demoplugin/utils/treeviewplus.py",
         "tests/edmc/plugins",
         "tests/edmc/EDMCLogging.py",
         "tests/edmc/monitor.py",

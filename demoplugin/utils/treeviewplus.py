@@ -1,30 +1,30 @@
 # Enhanced version of treeview with sortable columns and click callback
 # Modified from BGS-Tally
 import tkinter as tk
-from tkinter import ttk
 from functools import partial
 from datetime import datetime
 import re
 from re import Pattern, compile, Match
 from .dateutil.parser import parse
+from .th import Treeview
 
 PAT_HUMAN_READABLE_NUM_OR_PERC:Pattern = compile(r"^(\d*\.?\d*)([KkMmBbTt%]?)$")
 
-class TreeviewPlus(ttk.Treeview):
+class TreeviewPlus(Treeview):
     """ Like a normal Treeview but with sortable columns and a callback for when an item is clicked. """
-    def __init__(self, parent:tk.Frame, callback = None, datetime_format = None, *args, **kwargs):
-        ttk.Treeview.__init__(self, parent, *args, **kwargs)
+    def __init__(self, parent:tk.Frame, callback = None, datetime_format = None, **kwargs):
+        Treeview.__init__(self, parent, **kwargs)
         self.callback = callback
         self.datetime_format = datetime_format
         self.bind('<ButtonRelease-1>', self._select_item)
 
-    def heading(self, column, sort_by=None, **kwargs):
-        if sort_by and not hasattr(kwargs, 'command'):
+    def heading(self, column, option=None, sort_by=None, **kwargs):
+        if sort_by and 'command' not in kwargs:
             func = getattr(self, f"_sort_by_{sort_by}", None)
             if func:
                 kwargs['command'] = partial(func, column, False)
 
-        return super().heading(column, **kwargs)
+        return super().heading(column, option, **kwargs)
 
     def _select_item(self, event):
         clicked_item = self.item(self.focus())

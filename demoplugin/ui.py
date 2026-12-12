@@ -1,19 +1,17 @@
 """
 A dummy plugin for testing and illustrative purposes.
 """
-from datetime import datetime, timezone
 import tkinter as tk
 from tkinter import font
 
 import edmc_data as ed # type: ignore
 
 import demoplugin.utils.th as th
+from demoplugin.events import EventsWindow, MAX_EVENTS, local_time
 
 MAX_HEIGHT:int = 100 # Pixels
 BADGE_COLOR:str = "orange" # reads well in both light and dark theme
 
-JOURNAL_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
-DISP_FORMAT = "%m-%d %H:%M:%S"
 # (label, bit, is_flags2) -- first match in order wins
 _MODES:list[tuple[str, int, bool]] = [
     ("On Foot", ed.Flags2OnFoot, True),
@@ -64,6 +62,8 @@ class UI:
     """
 
     def __init__(self, parent:tk.Frame):
+        self.events:list[dict] = []
+        self.window:EventsWindow|None = None
         self.frame:th.Frame = th.Frame(parent)
         self.frame.grid(row=2, column=0, sticky=tk.NSEW)
         self.frame.columnconfigure(0, weight=1)
@@ -87,6 +87,7 @@ class UI:
         # Configure the expanded view for the full plugin
         row:int = 0
         th.Label(expanded, text="PluginLib Demo", font=fnt).grid(row=row, column=0, columnspan=2, sticky=tk.W)
+        th.Button(expanded, text="Events", command=self.show_events).grid(row=row, column=2, sticky=tk.E)
         self.view.button("hide", column=3) # line up with the badges column rather than the default far right
 
         # Dashboard status row: mode, pips, badges
@@ -116,11 +117,17 @@ class UI:
 
     def add_entry(self, event:dict) -> None:
         """ Add a new entry to the scrollable frame. """
-        ts:datetime = datetime.strptime(event['timestamp'], JOURNAL_FORMAT)
-        tsl:datetime = ts.replace(tzinfo=timezone.utc).astimezone()
+        self.content.insert("1.0", f"{local_time(event)}: {event['event']}\n")
+        self.events = (self.events + [event])[-MAX_EVENTS:]
+        if self.window and self.window.is_open(): self.window.add(event)
 
-        self.content.insert("1.0", f"{tsl.strftime(DISP_FORMAT)}: {event['event']}\n")
-        #self.content.insert(tk.END, f"{tsl.strftime(DISP_FORMAT)}: {event['event']}\n")
+    def show_events(self) -> None:
+        """ Open the recent events window, or raise it if already open """
+        if self.window and self.window.is_open():
+            self.window.window.lift()
+            return
+
+        self.window = EventsWindow(self.frame, self.events)
 
     def update_dashboard(self, entry:dict) -> None:
         """ Refresh the mode/pips/badges row from a Status.json entry. """

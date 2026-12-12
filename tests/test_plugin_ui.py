@@ -5,6 +5,7 @@ wired through to UI.update_dashboard() and the mode/pips/badges labels.
 Run with:
     .venv/bin/python -m pytest tests/test_dashboard_ui.py -v --tb=short
 """
+import json
 import pytest
 
 from edmc_data import ( # type: ignore
@@ -141,6 +142,48 @@ class TestJournalUI:
         assert 'Undocked' in harness.plugin.ui.content.get("1.0", "end-1c")
         assert 'FSDTarget' in harness.plugin.ui.content.get("1.0", "end-1c")
         assert 'Music' in harness.plugin.ui.content.get("1.0", "end-1c")
+
+class TestEventsWindow:
+    def test_lists_newest_first(self, harness:TestHarness) -> None:
+        ui = harness.plugin.ui
+        assert ui is not None
+        for name in ("Undocked", "Music"): harness.fire_event({"event": name})
+
+        ui.show_events()
+        assert ui.window is not None
+        try:
+            tree = ui.window.tree
+            assert tree.set(tree.get_children()[0], "event") == "Music"
+            assert len(tree.get_children()) == len(ui.events)
+        finally:
+            ui.window.window.destroy()
+
+    def test_click_shows_details(self, harness:TestHarness) -> None:
+        ui = harness.plugin.ui
+        assert ui is not None
+        ui.show_events()
+        assert ui.window is not None
+        try:
+            harness.fire_event({"event": "FSDTarget", "Name": "Sol"})
+            win = ui.window
+            iid:str = win.tree.get_children()[0]
+            win.show([], 1, win.tree, iid)
+            assert json.loads(win.details.get("1.0", "end-1c"))["Name"] == "Sol"
+        finally:
+            ui.window.window.destroy()
+
+    def test_reopen_reuses_window(self, harness:TestHarness) -> None:
+        ui = harness.plugin.ui
+        assert ui is not None
+        ui.show_events()
+        first = ui.window
+        ui.show_events()
+        assert ui.window is first and first is not None
+        first.window.destroy()
+
+        ui.show_events()
+        assert ui.window is not first and ui.window is not None
+        ui.window.window.destroy()
 
 if __name__ == '__main__':
     pytest.main([__file__, '-v', '--tb=short'])

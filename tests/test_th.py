@@ -22,9 +22,10 @@ from theme import theme # type: ignore
 from config import config # type: ignore
 from harness import TestHarness
 
-from demoplugin.utils.th import ScrollableFrame, Frame, Label, TopLevel, Button, Checkbutton, Spinbox, Text, RichText, RichScrolledText, \
-    Autocompleter, fit_window, Collapsible, PluginSlot
+from demoplugin.utils.th import ScrollableFrame, Frame, Label, TopLevel, Treeview, Button, Checkbutton, Spinbox, Text, RichText, \
+    RichScrolledText, Autocompleter, fit_window, Collapsible, PluginSlot
 import demoplugin.utils.th.collapsible as collapsible_module
+from demoplugin.utils.treeviewplus import TreeviewPlus
 
 def _pump(base_harness:TestHarness) -> None:
     """
@@ -237,6 +238,59 @@ class TestThemedPairWidgets:
 
         assert str(sb.alt["selectbackground"]) == "gray25"
         assert str(sb.alt["selectforeground"]) == config.get_str('dark_text')
+
+DARK:dict = {'background': 'grey4', 'foreground': '#ff8000', 'activebackground': '#ff8000', 'activeforeground': 'grey4'}
+
+class TestDarkWindows:
+    """ Treeview and TopLevel follow EDMC's theme through a hidden hook frame. """
+
+    @pytest.fixture
+    def dark(self, monkeypatch):
+        previous:int|None = config.get_int('theme')
+        monkeypatch.setattr(theme, 'current', dict(DARK), raising=False)
+        config.set('theme', 1)
+        yield
+        config.set('theme', previous or 0)
+
+    def test_light_keeps_native(self, base_harness:TestHarness, monkeypatch) -> None:
+        monkeypatch.setattr(theme, 'current', dict(DARK), raising=False)
+        tree = Treeview(base_harness.parent, style="My.Treeview")
+        assert str(tree['style']) == "My.Treeview"
+
+    def test_dark_styles_tree(self, base_harness:TestHarness, dark) -> None:
+        tree = Treeview(base_harness.parent, style="My.Treeview")
+        s = ttk.Style()
+
+        assert str(tree['style']) == "thDark.My.Treeview"
+        assert s.lookup("thDark.My.Treeview", 'fieldbackground') == 'grey4'
+        assert s.lookup("thDark.My.Treeview", 'background', ['selected']) == '#ff8000'
+        assert s.lookup("thDark.My.Treeview.Heading", 'foreground') == '#ff8000'
+        assert s.lookup("thDark.My.Treeview.Heading", 'background') == 'grey4'
+        assert "thDark.Treeheading.cell" in str(s.layout("thDark.My.Treeview.Heading"))
+
+    def test_theme_switch_restyles(self, base_harness:TestHarness, dark) -> None:
+        tree = TreeviewPlus(base_harness.parent)
+        assert str(tree['style']) == "thDark.Treeview"
+
+        config.set('theme', 0)
+        tree.winfo_children()[0]['background'] = 'white' # what EDMC's theme.apply() does
+        assert str(tree['style']) == "Treeview"
+
+    def test_sort_keeps_own_command(self, base_harness:TestHarness) -> None:
+        called:list = []
+        tree = TreeviewPlus(base_harness.parent, columns=("a",))
+        tree.heading("a", text="A", sort_by="name", command=lambda: called.append(1))
+        tree.tk.call(tree.heading("a", "command"))
+        assert called == [1]
+
+    def test_toplevel_follows_theme(self, base_harness:TestHarness, dark) -> None:
+        top = TopLevel(base_harness.parent)
+        assert str(top['background']) == 'grey4'
+
+        theme.current['background'] = 'white'
+        top.winfo_children()[0]['background'] = 'white'
+        assert str(top['background']) == 'white'
+        top.destroy()
 
 class TestAutocompleterPopup:
     @pytest.mark.manual_only
