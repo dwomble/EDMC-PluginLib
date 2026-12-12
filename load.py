@@ -105,7 +105,7 @@ def plugin_stop():
 def plugin_app(parent:tk.Frame):
     """ Return a TK Frame for adding to the EDMC main window """
     # An extra unweighted wrapper here would block EDMC's stretch from reaching self.frame's own weighted column
-    plugin.ui = UI(parent)
+    plugin.ui = UI(parent, plugin.version)
     plugin.frame = plugin.ui.frame
 
     parent.after(15000, show_notice) # give check_for_notices()'s thread time to land

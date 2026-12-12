@@ -61,7 +61,7 @@ class UI:
     It can also serve as a template for a new plugin.
     """
 
-    def __init__(self, parent:tk.Frame):
+    def __init__(self, parent:tk.Frame, version:str) -> None:
         self.events:list[dict] = []
         self.window:EventsWindow|None = None
         self.frame:th.Frame = th.Frame(parent)
@@ -72,9 +72,6 @@ class UI:
         self.view:th.Collapsible = th.Collapsible(self.frame, movable=True)
         expanded:th.Frame = self.view.expanded
         collapsed:th.Frame = self.view.collapsed
-        expanded.columnconfigure(0, weight=1)
-        expanded.columnconfigure(1, weight=1)
-        expanded.columnconfigure(2, weight=1)
         collapsed.columnconfigure(0, weight=1)
 
         # Configure the collapsed view
@@ -85,29 +82,37 @@ class UI:
         title.grid(row=0, column=0, sticky=tk.W)
 
         # Configure the expanded view for the full plugin
-        row:int = 0
-        th.Label(expanded, text="PluginLib Demo", font=fnt).grid(row=row, column=0, columnspan=2, sticky=tk.W)
-        th.Button(expanded, text="Events", command=self.show_events).grid(row=row, column=2, sticky=tk.E)
+        th.Label(expanded, text="PluginLib Demo", font=fnt).grid(row=0, column=0, columnspan=2, sticky=tk.W)
+        th.Button(expanded, text="🔎", width=3, command=self.show_events).grid(row=0, column=2, sticky=tk.E)
         self.view.button("hide", column=3) # line up with the badges column rather than the default far right
+        expanded.columnconfigure(0, weight=1)
+
+        # Create an events frame
+        efr:th.Frame = th.Frame(expanded)
+        efr.grid(row=1, column=0, columnspan=4, sticky=tk.EW)
+        efr.columnconfigure(0, weight=1)
+        efr.columnconfigure(1, weight=1)
+        efr.columnconfigure(2, weight=1)
+        efr.columnconfigure(3, weight=1)
 
         # Dashboard status row: mode, pips, badges
-        row += 1
-        self.mode:th.Button = th.Button(expanded, text="", width=13)
+        row:int = 0
+        self.mode:th.Button = th.Button(efr, text="", width=13)
         th.Tooltip(self.mode, "Mode flags")
         self.mode.grid(row=row, column=0, padx=(0, 2), sticky=tk.W)
-        self.gui:th.Button = th.Button(expanded, text="", width=13)
+        self.gui:th.Button = th.Button(efr, text="", width=13)
         th.Tooltip(self.gui, "GUI Focus")
         self.gui.grid(row=row, column=1, padx=2, sticky=tk.W)
-        self.pips:th.Button = th.Button(expanded, text="", width=13)
+        self.pips:th.Button = th.Button(efr, text="", width=13)
         th.Tooltip(self.pips, "Pips")
         self.pips.grid(row=row, column=2, padx=2, sticky=tk.W)
-        self.badges:th.Button = th.Button(expanded, text="", width=13)
+        self.badges:th.Button = th.Button(efr, text="", width=13)
         th.Tooltip(self.badges, "Warning flags")
         self.badges.grid(row=row, column=3, padx=(2, 0), sticky=tk.W)
 
         # Scrollable display frame
         row += 1
-        self.panel:th.ScrollableFrame = th.ScrollableFrame(expanded, maxheight=MAX_HEIGHT)
+        self.panel:th.ScrollableFrame = th.ScrollableFrame(efr, maxheight=MAX_HEIGHT)
         self.panel.grid(row=row, column=0, columnspan=4, sticky=tk.EW)
         self.panel.interior.columnconfigure(0, weight=1)
 
