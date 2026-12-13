@@ -83,7 +83,6 @@ class UI:
 
         # Configure the expanded view for the full plugin
         th.Label(expanded, text="PluginLib Demo", font=fnt).grid(row=0, column=0, columnspan=2, sticky=tk.W)
-        th.Button(expanded, text="🔎", width=3, command=self.show_events).grid(row=0, column=2, sticky=tk.E)
         self.view.button("hide", column=3) # line up with the badges column rather than the default far right
         expanded.columnconfigure(0, weight=1)
 
@@ -119,7 +118,7 @@ class UI:
         # Content of the scrollable frame
         self.content:th.Text = th.Text(self.panel.interior, wrap=tk.WORD)
         self.content.grid(row=0, column=0)
-
+        self.content.bind("<Button-1>", lambda e: self.show_events())
     def add_entry(self, event:dict) -> None:
         """ Add a new entry to the scrollable frame. """
         self.content.insert("1.0", f"{local_time(event)}: {event['event']}\n")

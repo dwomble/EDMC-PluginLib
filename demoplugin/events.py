@@ -46,7 +46,7 @@ class EventsWindow:
         sb.grid(row=0, column=1, sticky=tk.NS)
         self.tree.configure(yscrollcommand=sb.set)
 
-        self.details:th.Text = th.Text(self.window, wrap=tk.NONE, height=12)
+        self.details:th.Text = th.Text(self.window, wrap=tk.NONE, height=6)
         self.details.grid(row=1, column=0, sticky=tk.NSEW, padx=5, pady=5)
 
         for event in events: self.add(event)
