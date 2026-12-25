@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import json
 
 from harness import TestHarness
+from demoplugin.utils.misc import save_json
 
 from .edmc import edmc_data
 from .edmc.requests import queue_response, MockResponse
@@ -119,6 +120,34 @@ class TestWaitForThread:
 
         stop.set()
         thread.join()
+
+class TestSaveJson:
+    """Test writing JSON state files."""
+
+    def test_writes_with_kwargs(self, tmp_path) -> None:
+        """ The file holds the data, formatted as asked. """
+        file = tmp_path / 'state.json'
+        save_json(file, {'a': 1, 'b': ['x']}, indent=4)
+        assert json.loads(file.read_text()) == {'a': 1, 'b': ['x']}
+        assert '\n    "a": 1' in file.read_text()
+
+    def test_writes_utf8(self, tmp_path) -> None:
+        """ Non-ASCII text is written as UTF-8 whatever the platform's default encoding. """
+        file = tmp_path / 'state.json'
+        save_json(file, {'name': 'Ōkami'}, ensure_ascii=False)
+        assert json.loads(file.read_bytes().decode('utf-8')) == {'name': 'Ōkami'}
+
+    def test_unserialisable_keeps_previous(self, tmp_path) -> None:
+        """ Data json can't write leaves the last save whole, or no file at all. """
+        file = tmp_path / 'state.json'
+        with pytest.raises(TypeError):
+            save_json(file, {'a': object()})
+        assert not file.exists()
+
+        save_json(file, {'a': 1})
+        with pytest.raises(TypeError):
+            save_json(file, {'a': 1, 'b': object()})
+        assert json.loads(file.read_text()) == {'a': 1}
 
 class TestStopLookups:
     """Test stopping autocompleter lookup pools."""

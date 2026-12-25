@@ -56,3 +56,19 @@ class TestHfplus:
 
     def test_date_portion_follows_locale(self, de_locale) -> None:
         assert hfplus(('2026-08-17 14:30:00', 'datetime')) == "17.08.2026 14:30"
+
+    @pytest.mark.parametrize("secs, expected", [
+        (60, "1m"), (2700, "45m"), (89, "1m"), (90, "2m"), (3570, "1h 0m"), (3600, "1h 0m"), (8100, "2h 15m"),
+        (90_000, "25h 0m"), (36_000.4, "10h 0m"),
+    ])
+    def test_duration_minutes_or_hours(self, secs:float, expected:str) -> None:
+        """ Rounded to the minute, hours and minutes from an hour up, with no days. """
+        assert hfplus((secs, 'duration', '-')) == expected
+
+    @pytest.mark.parametrize("secs", [0, 0.0, None, 29])
+    def test_duration_under_half_minute(self, secs) -> None:
+        """ Nothing to show gives the default, including what rounds to zero minutes. """
+        assert hfplus((secs, 'duration', '-')) == '-'
+
+    def test_duration_keeps_units(self) -> None:
+        assert hfplus((5400, 'duration', '-', ' left')) == "1h 30m left"

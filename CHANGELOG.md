@@ -1,5 +1,12 @@
 # EDMC-PluginLib Changelog
 
+## Unreleased
+
+### New Features
+
+* `hfplus` has a `'duration'` type that shows seconds as `45m` or `2h 15m`
+* New `save_json` writes data as JSON, leaving the previous file whole if the data can't be serialised
+
 ## 0.4.0 2026-11-13
 
 ### New Features
